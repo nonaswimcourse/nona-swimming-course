@@ -33,7 +33,7 @@ const CATATAN_HISTORY_PREFIX = "NSC_CATATAN_HISTORY_V1:";
 // dipakai untuk menampilkan info kelas di ringkasan catatan peserta.
 const KELAS_LIST = ["Prestasi", "Menengah", "Pemula A", "Pemula B", "Privat"];
 const KELAS_DEFAULT = "Prestasi";
-const KELAS_TARGET_PERTEMUAN = { "Prestasi": 12, "Menengah": 12, "Pemula A": 12, "Pemula B": 12, "Privat": 12 };
+const KELAS_TARGET_PERTEMUAN = { "Prestasi": 12, "Menengah": 12, "Pemula A": 12, "Pemula B": 12, "Privat": 10 };
 function normalizeKelas(value) {
     const bersih = String(value ?? "").trim();
     return KELAS_LIST.includes(bersih) ? bersih : KELAS_DEFAULT;
@@ -91,7 +91,11 @@ function handlePesertaLogout() {
 function tampilkanKontenPeserta() {
     $("pesertaGate")?.classList.add("hidden");
     $("pesertaContent")?.classList.remove("hidden");
-    muatDaftarNamaPeserta();
+    // Nama dari QR kartu (?nama=...) langsung ditampilkan
+    muatDaftarNamaPeserta().then(() => {
+        const nama = (new URLSearchParams(location.search).get("nama") || "").trim().toUpperCase();
+        if (nama && pesertaKelasMap.has(nama)) pesertaNamaControl.setValue(nama);
+    });
     aktifkanRealtimeKontakPeserta();
 }
 
@@ -286,7 +290,7 @@ async function tampilkanCatatanUntukNama(nama) {
         const targetSiswa = KELAS_TARGET_PERTEMUAN[kelasSiswa] || 12;
 
         $("pesertaNamaTerpilih").textContent = nama;
-        $("pesertaRingkasan").textContent = `Kelas: ${kelasSiswa}  |  Hadir: ${hadir}/${targetSiswa}  |  Tidak Hadir: ${tidakHadir}`;
+        $("pesertaRingkasan").textContent = `Kelas: ${kelasSiswa}  |  Jumlah latihan: ${hadir} dari ${targetSiswa}  |  Sisa: ${Math.max(targetSiswa - hadir, 0)}  |  Tidak Hadir: ${tidakHadir}`;
 
         if (riwayat.length === 0) {
             tbody.innerHTML = `<tr><td colspan="4" class="table-empty">Belum ada catatan untuk siswa ini.</td></tr>`;

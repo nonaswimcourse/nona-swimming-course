@@ -1,6 +1,6 @@
 /* NSC Service Worker - Realtime Catatan PDF Compact v3 (peserta realtime sync) */
 
-const CACHE_VERSION = "nsc-absensi-privat-v10";
+const CACHE_VERSION = "nsc-absensi-privat-v13";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -9,6 +9,9 @@ const CORE_ASSETS = [
   "/absensi/index.html",
   "/absensi/style.css",
   "/absensi/script.js",
+  "/absensi/kartu.js",
+  "/absensi/kartu-depan.jpg",
+  "/absensi/kartu-belakang.jpg",
   "/absensi/pwa.js",
   "/absensi/manifest.webmanifest",
   "/absensi/offline.html",
