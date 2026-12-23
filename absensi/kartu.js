@@ -12,9 +12,9 @@ const jumlah = (nama, hadir) => {
   return `Latihan ke-${hadir} dari ${target}, sisa ${Math.max(target - hadir, 0)}`;
 };
 const KERTAS = { A4: [210, 297], F4: [215, 330], A3: [297, 420], Letter: [215.9, 279.4] };
-const AWAL = { kertas: "A4", arah: "portrait", lebar: 46, tinggi: 30, atas: 10, kiri: 10, jarakX: 4, jarakY: 4, posisi: "tengah", balik: "panjang", geserX: 0, geserY: 0 };
+const AWAL = { kertas: "A4", arah: "portrait", lebar: 43, tinggi: 25, atas: 5, kiri: 5, jarakX: 3, jarakY: 4, posisi: "tengah", balik: "panjang", geserX: 0, geserY: 0, rotasi: "datar" };
 let atur = { ...AWAL };
-try { Object.assign(atur, JSON.parse(localStorage.getItem("nsc_kartu_atur_v3") || "{}")); } catch (e) {}
+try { Object.assign(atur, JSON.parse(localStorage.getItem("nsc_kartu_atur_v6") || "{}")); } catch (e) {}
 const terpilih = new Set();
 
 /* ---------- Tampilan ---------- */
@@ -34,7 +34,8 @@ $("rekap").insertAdjacentHTML("afterend", `
   <div class="kartu-grid">${pilih("kertas", "Ukuran kertas", Object.keys(KERTAS).map(k => [k, k]))}
     ${pilih("arah", "Orientasi", [["portrait", "Tegak"], ["landscape", "Mendatar"]])}
     ${angka("lebar", "Lebar kartu")}${angka("tinggi", "Tinggi kartu")}${angka("atas", "Margin atas/bawah")}${angka("kiri", "Margin kiri/kanan")}
-    ${angka("jarakX", "Jarak mendatar")}${angka("jarakY", "Jarak tegak")}
+    ${pilih("rotasi", "Arah stiker di kertas", [["datar", "Tegak (tidak diputar)"], ["putar", "Diputar 90°"]])}
+    ${angka("jarakX", "Jarak mendatar minimum")}${angka("jarakY", "Jarak tegak")}
     ${pilih("posisi", "Posisi cetak", [["tengah", "Tengah kertas"], ["pojok", "Pojok kiri atas"]])}
     ${pilih("balik", "Bolak-balik: balik pada", [["panjang", "Sisi panjang"], ["pendek", "Sisi pendek"]])}
     ${angka("geserX", "Koreksi belakang →")}${angka("geserY", "Koreksi belakang ↓")}</div>
@@ -94,7 +95,7 @@ $("btnKamera").onclick = async () => {
 };
 
 /* ---------- Gambar kartu (lebar 1748, tinggi mengikuti ukuran kartu) ---------- */
-const tinggiPx = () => Math.min(1240, Math.max(1140, Math.round(1748 * atur.tinggi / atur.lebar) || 1240));
+const tinggiPx = () => Math.min(1240, Math.max(1000, Math.round(1748 * atur.tinggi / atur.lebar) || 1240));
 const potong = img => {
   const h = tinggiPx(), c = kanvas(1748, h);
   c.getContext("2d").drawImage(img, 0, -(1240 - h) / 2);
@@ -109,14 +110,20 @@ function depan(bg, nama) {
   const c = kanvas(1748, 1240), g = c.getContext("2d");
   g.drawImage(bg, 0, 0, 1748, 1240);
   g.fillStyle = "#D6A045"; g.textBaseline = "middle";
-  let px = 150;
-  do g.font = `800 ${px}px Figtree, sans-serif`; while (g.measureText(nama).width > 760 && (px -= 4) > 44);
-  g.fillText(nama, 133, 615, 760);
+  let px = 214;
+  do g.font = `800 ${px}px Figtree, sans-serif`; while (g.measureText(nama).width > 1420 && (px -= 4) > 60);
+  g.fillText(nama, 122, 802, 1420);
+  return potong(c);
+}
+
+function belakangKartu(bg, nama) {
+  const c = kanvas(1748, 1240), g = c.getContext("2d");
+  g.drawImage(bg, 0, 0, 1748, 1240);
   const qr = qrcode(0, "M");
   qr.addData(unescape(HALAMAN + encodeURIComponent(nama))); qr.make();
-  // Modul gelap di atas panel emas: jauh lebih mudah dibaca scanner
-  g.fillStyle = "#F8C366"; g.fillRect(920, 370, 560, 560);
-  const n = qr.getModuleCount(), s = Math.floor(500 / n), x = 1200 - n * s / 2, y = 650 - n * s / 2;
+  // Modul gelap di atas panel emas agar terbaca semua scanner
+  g.fillStyle = "#F8C366"; g.fillRect(455, 320, 760, 760);
+  const n = qr.getModuleCount(), s = Math.floor(690 / n), x = 835 - n * s / 2, y = 700 - n * s / 2;
   g.fillStyle = "#0a0a0a";
   for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.isDark(r, k)) g.fillRect(x + k * s, y + r * s, s, s);
   return potong(c);
@@ -126,27 +133,31 @@ function depan(bg, nama) {
 function tata() {
   let [W, H] = KERTAS[atur.kertas];
   if (atur.arah === "landscape") [W, H] = [H, W];
-  const { lebar: w, tinggi: h, jarakX: jx, jarakY: jy, kiri, atas } = atur;
-  const kol = Math.floor((W - 2 * kiri + jx) / (w + jx)), bar = Math.floor((H - 2 * atas + jy) / (h + jy));
+  const sudut = atur.rotasi === "putar" ? 90 : 0;
+  // w, h = ukuran stiker sebagaimana menempati kertas
+  const [w, h] = sudut ? [atur.tinggi, atur.lebar] : [atur.lebar, atur.tinggi];
+  const { jarakX, jarakY: jy, kiri, atas } = atur;
+  const kol = Math.floor((W - 2 * kiri + jarakX) / (w + jarakX)), bar = Math.floor((H - 2 * atas + jy) / (h + jy));
   if (!(w > 0 && h > 0 && kol > 0 && bar > 0)) return null;
-  const x0 = atur.posisi === "tengah" ? (W - kol * w - (kol - 1) * jx) / 2 : kiri;
+  // Rata kiri-kanan: sisa lebar dibagi ke sela antar kolom
+  const jx = kol > 1 ? (W - 2 * kiri - kol * w) / (kol - 1) : 0;
+  const x0 = kol > 1 ? kiri : (atur.posisi === "tengah" ? (W - w) / 2 : kiri);
   const y0 = atur.posisi === "tengah" ? (H - bar * h - (bar - 1) * jy) / 2 : atas;
   const slot = Array.from({ length: kol * bar }, (_, i) => ({ x: x0 + (i % kol) * (w + jx), y: y0 + Math.floor(i / kol) * (h + jy) }));
-  // Sumbu balik kertas: tegak (cermin kiri-kanan) atau mendatar (cermin atas-bawah + putar 180)
+  // Sumbu balik kertas: tegak (cermin kiri-kanan) atau mendatar (cermin atas-bawah)
   const cerminX = (atur.arah === "portrait") === (atur.balik === "panjang");
   const belakang = slot.map(p => ({
     x: (cerminX ? W - p.x - w : p.x) + atur.geserX,
     y: (cerminX ? p.y : H - p.y - h) + atur.geserY
   }));
-  return { W, H, w, h, slot, belakang, putar: !cerminX };
+  return { W, H, w, h, slot, belakang, sudut, sudutBelakang: cerminX ? -sudut : 180 - sudut };
 }
-const balikKanvas = (img, putar) => {
-  const asal = kanvas(1748, 1240);
-  asal.getContext("2d").drawImage(img, 0, 0, 1748, 1240);
-  const hasil = potong(asal);
-  if (!putar) return hasil;
-  const c = kanvas(hasil.width, hasil.height), g = c.getContext("2d");
-  g.translate(c.width, c.height); g.rotate(Math.PI); g.drawImage(hasil, 0, 0);
+const putarKanvas = (img, derajat) => {
+  if (!derajat) return img;
+  const miring = Math.abs(derajat) === 90;
+  const c = kanvas(miring ? img.height : img.width, miring ? img.width : img.height), g = c.getContext("2d");
+  g.translate(c.width / 2, c.height / 2); g.rotate(derajat * Math.PI / 180);
+  g.drawImage(img, -img.width / 2, -img.height / 2);
   return c;
 };
 
@@ -166,20 +177,18 @@ async function pratinjau() {
     nama.slice(0, posisi.length).forEach((n, i) => g.drawImage(gambar(n), posisi[i].x * s, posisi[i].y * s, t.w * s, t.h * s));
     return c;
   };
-  const b = balikKanvas(bgB, t.putar);
-  $("pratinjau").replaceChildren(lembar(t.slot, n => depan(bgD, n)), lembar(t.belakang, () => b));
+  $("pratinjau").replaceChildren(lembar(t.slot, n => putarKanvas(depan(bgD, n), t.sudut)), lembar(t.belakang, n => putarKanvas(belakangKartu(bgB, n), t.sudutBelakang)));
 }
 $("btnPdf").onclick = async () => {
   try {
     const t = tata(), nama = [...terpilih], [bgD, bgB] = await siapkan();
     const doc = new jspdf.jsPDF({ unit: "mm", format: [t.W, t.H], orientation: atur.arah });
-    const b = balikKanvas(bgB, t.putar).toDataURL("image/jpeg", 0.92);
     for (let a = 0; a < nama.length; a += t.slot.length) {
       const isi = nama.slice(a, a + t.slot.length);
       if (a) doc.addPage();
-      isi.forEach((n, i) => doc.addImage(depan(bgD, n).toDataURL("image/jpeg", 0.92), "JPEG", t.slot[i].x, t.slot[i].y, t.w, t.h));
+      isi.forEach((n, i) => doc.addImage(putarKanvas(depan(bgD, n), t.sudut).toDataURL("image/jpeg", 0.92), "JPEG", t.slot[i].x, t.slot[i].y, t.w, t.h));
       doc.addPage();
-      isi.forEach((n, i) => doc.addImage(b, "JPEG", t.belakang[i].x, t.belakang[i].y, t.w, t.h, "belakang"));
+      isi.forEach((n, i) => doc.addImage(putarKanvas(belakangKartu(bgB, n), t.sudutBelakang).toDataURL("image/jpeg", 0.92), "JPEG", t.belakang[i].x, t.belakang[i].y, t.w, t.h));
     }
     doc.save("kartu-member-nsc.pdf");
   } catch (e) { alert("Gagal membuat PDF: " + e.message); }
@@ -197,7 +206,7 @@ document.querySelectorAll("[data-a]").forEach(el => {
   el.value = atur[el.dataset.a];
   el.onchange = () => {
     atur[el.dataset.a] = el.type === "number" ? Number(el.value) : el.value;
-    try { localStorage.setItem("nsc_kartu_atur_v3", JSON.stringify(atur)); } catch (e) {}
+    try { localStorage.setItem("nsc_kartu_atur_v6", JSON.stringify(atur)); } catch (e) {}
     pratinjau();
   };
 });
