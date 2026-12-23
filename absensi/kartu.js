@@ -12,9 +12,9 @@ const jumlah = (nama, hadir) => {
   return `Latihan ke-${hadir} dari ${target}, sisa ${Math.max(target - hadir, 0)}`;
 };
 const KERTAS = { A4: [210, 297], F4: [215, 330], A3: [297, 420], Letter: [215.9, 279.4] };
-const AWAL = { kertas: "A4", arah: "portrait", lebar: 57, tinggi: 40, atas: 10, kiri: 10, jarakX: 4, jarakY: 4, posisi: "tengah", balik: "panjang", geserX: 0, geserY: 0 };
+const AWAL = { kertas: "A4", arah: "portrait", lebar: 46, tinggi: 30, atas: 10, kiri: 10, jarakX: 4, jarakY: 4, posisi: "tengah", balik: "panjang", geserX: 0, geserY: 0 };
 let atur = { ...AWAL };
-try { Object.assign(atur, JSON.parse(localStorage.getItem("nsc_kartu_atur_v2") || "{}")); } catch (e) {}
+try { Object.assign(atur, JSON.parse(localStorage.getItem("nsc_kartu_atur_v3") || "{}")); } catch (e) {}
 const terpilih = new Set();
 
 /* ---------- Tampilan ---------- */
@@ -93,7 +93,13 @@ $("btnKamera").onclick = async () => {
   } catch (e) { kamera = null; pesan("Kamera tidak bisa dibuka. Izinkan akses kamera (wajib HTTPS)."); }
 };
 
-/* ---------- Gambar kartu (1748 x 1240) ---------- */
+/* ---------- Gambar kartu (lebar 1748, tinggi mengikuti ukuran kartu) ---------- */
+const tinggiPx = () => Math.min(1240, Math.max(1140, Math.round(1748 * atur.tinggi / atur.lebar) || 1240));
+const potong = img => {
+  const h = tinggiPx(), c = kanvas(1748, h);
+  c.getContext("2d").drawImage(img, 0, -(1240 - h) / 2);
+  return c;
+};
 const muat = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("Gambar gagal dimuat: " + src)); i.src = src; });
 let aset;
 const siapkan = () => aset ||= Promise.all([muat("kartu-depan.jpg"), muat("kartu-belakang.jpg"), document.fonts.load("800 160px Figtree")]).catch(e => { aset = null; throw e; });
@@ -104,16 +110,16 @@ function depan(bg, nama) {
   g.drawImage(bg, 0, 0, 1748, 1240);
   g.fillStyle = "#D6A045"; g.textBaseline = "middle";
   let px = 150;
-  do g.font = `800 ${px}px Figtree, sans-serif`; while (g.measureText(nama).width > 835 && (px -= 4) > 44);
-  g.fillText(nama, 133, 615, 835);
+  do g.font = `800 ${px}px Figtree, sans-serif`; while (g.measureText(nama).width > 760 && (px -= 4) > 44);
+  g.fillText(nama, 133, 615, 760);
   const qr = qrcode(0, "M");
   qr.addData(unescape(HALAMAN + encodeURIComponent(nama))); qr.make();
   // Modul gelap di atas panel emas: jauh lebih mudah dibaca scanner
-  g.fillStyle = "#F8C366"; g.fillRect(996, 410, 484, 492);
-  const n = qr.getModuleCount(), s = Math.floor(420 / n), x = 1238 - n * s / 2, y = 656 - n * s / 2;
+  g.fillStyle = "#F8C366"; g.fillRect(920, 370, 560, 560);
+  const n = qr.getModuleCount(), s = Math.floor(500 / n), x = 1200 - n * s / 2, y = 650 - n * s / 2;
   g.fillStyle = "#0a0a0a";
   for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.isDark(r, k)) g.fillRect(x + k * s, y + r * s, s, s);
-  return c;
+  return potong(c);
 }
 
 /* ---------- Tata letak (mm) ---------- */
@@ -135,9 +141,13 @@ function tata() {
   return { W, H, w, h, slot, belakang, putar: !cerminX };
 }
 const balikKanvas = (img, putar) => {
-  const c = kanvas(1748, 1240), g = c.getContext("2d");
-  if (putar) { g.translate(1748, 1240); g.rotate(Math.PI); }
-  g.drawImage(img, 0, 0, 1748, 1240); return c;
+  const asal = kanvas(1748, 1240);
+  asal.getContext("2d").drawImage(img, 0, 0, 1748, 1240);
+  const hasil = potong(asal);
+  if (!putar) return hasil;
+  const c = kanvas(hasil.width, hasil.height), g = c.getContext("2d");
+  g.translate(c.width, c.height); g.rotate(Math.PI); g.drawImage(hasil, 0, 0);
+  return c;
 };
 
 /* ---------- Pratinjau & PDF ---------- */
@@ -187,7 +197,7 @@ document.querySelectorAll("[data-a]").forEach(el => {
   el.value = atur[el.dataset.a];
   el.onchange = () => {
     atur[el.dataset.a] = el.type === "number" ? Number(el.value) : el.value;
-    try { localStorage.setItem("nsc_kartu_atur_v2", JSON.stringify(atur)); } catch (e) {}
+    try { localStorage.setItem("nsc_kartu_atur_v3", JSON.stringify(atur)); } catch (e) {}
     pratinjau();
   };
 });

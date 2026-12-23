@@ -1,27 +1,18 @@
 // ======================================================================
 // PORTAL PESERTA - Absensi NSC
 // Halaman ini TERPISAH dari login admin/pelatih (index.html).
-// Peserta/orang tua cukup memasukkan 1 "Password Peserta" bersama,
-// lalu memilih nama anaknya dari daftar untuk melihat catatan.
+// Tanpa password: scan QR kartu langsung membuka catatan sesuai nama.
 //
-// PENTING (baca sebelum dipakai):
-// 1. Ganti PESERTA_PASSWORD di bawah ini dengan password pilihan Anda.
-// 2. Password ini HANYA gerbang tampilan di sisi browser (bukan akun
-//    Supabase Auth sungguhan) - siapa pun yang membuka kode halaman ini
-//    bisa melihat teksnya. Jangan pakai password yang sama dengan
-//    password admin/pelatih atau password penting lain.
+// PENTING:
 // 3. Supaya peserta bisa membaca data TANPA login admin, tabel di
 //    Supabase perlu policy Row Level Security yang mengizinkan SELECT
 //    untuk role "anon". Lihat catatan SQL di akhir file/README.
 // ======================================================================
 
-const PESERTA_PASSWORD = "NSC"; // <-- WAJIB diganti
-
 const SUPABASE_URL = "https://mjfwgmhuengvfdagbcsk.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1qZndnbWh1ZW5ndmZkYWdiY3NrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEzMDczMTMsImV4cCI6MjA5Njg4MzMxM30.NxZY9zHP9zQmHRsgpcGZyk3t7_xaGFFuTa3bYIAD384";
 const TABLE_NAME = "absensinsc";
 const KONTAK_TABLE = "kontak";
-const SESSION_KEY = "nsc_peserta_session";
 
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -48,53 +39,19 @@ function $(id) {
     return document.getElementById(id);
 }
 
-// ===== Gerbang password peserta =====
-
-function togglePesertaPasswordVisibility() {
-    const input = $("pesertaPassword");
-    const icon = $("pesertaEyeIcon");
-    if (!input || !icon) return;
-
-    if (input.type === "password") {
-        input.type = "text";
-        icon.classList.replace("fa-eye", "fa-eye-slash");
-    } else {
-        input.type = "password";
-        icon.classList.replace("fa-eye-slash", "fa-eye");
-    }
-}
-
-function handlePesertaLogin(event) {
-    event.preventDefault();
-    const input = $("pesertaPassword");
-    const error = $("pesertaGateError");
-    const masukan = String(input?.value ?? "").trim();
-
-    if (masukan && masukan === PESERTA_PASSWORD) {
-        error?.classList.add("hidden");
-        sessionStorage.setItem(SESSION_KEY, "1");
-        tampilkanKontenPeserta();
-    } else {
-        error?.classList.remove("hidden");
-    }
-    return false;
-}
-
-function handlePesertaLogout() {
-    sessionStorage.removeItem(SESSION_KEY);
-    $("pesertaContent")?.classList.add("hidden");
-    $("pesertaGate")?.classList.remove("hidden");
-    const input = $("pesertaPassword");
-    if (input) input.value = "";
-}
+// ===== Buka halaman =====
 
 function tampilkanKontenPeserta() {
-    $("pesertaGate")?.classList.add("hidden");
-    $("pesertaContent")?.classList.remove("hidden");
-    // Nama dari QR kartu (?nama=...) langsung ditampilkan
+    // Nama dari QR kartu (?nama=...) langsung ditampilkan, tanpa password
+    const namaQR = (new URLSearchParams(location.search).get("nama") || "").trim().toUpperCase();
+    if (namaQR) $("pesertaPilih")?.classList.add("hidden");
+
     muatDaftarNamaPeserta().then(() => {
-        const nama = (new URLSearchParams(location.search).get("nama") || "").trim().toUpperCase();
-        if (nama && pesertaKelasMap.has(nama)) pesertaNamaControl.setValue(nama);
+        if (namaQR) {
+            const nama = [...pesertaKelasMap.keys()].find((n) => n.toUpperCase() === namaQR);
+            if (nama) pesertaNamaControl.setValue(nama);
+            else $("pesertaPilih")?.classList.remove("hidden"); // nama tidak ditemukan
+        }
     });
     aktifkanRealtimeKontakPeserta();
 }
@@ -327,11 +284,4 @@ function escapeHtml(text) {
 
 // ===== Inisialisasi halaman =====
 
-document.addEventListener("DOMContentLoaded", () => {
-    // Sesi peserta hanya bertahan selama tab ini terbuka (sessionStorage),
-    // supaya tidak perlu masukkan password tiap ganti nama, tapi tetap
-    // otomatis "keluar" saat tab ditutup.
-    if (sessionStorage.getItem(SESSION_KEY) === "1") {
-        tampilkanKontenPeserta();
-    }
-});
+document.addEventListener("DOMContentLoaded", tampilkanKontenPeserta);

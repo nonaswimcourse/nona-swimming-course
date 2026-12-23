@@ -23,39 +23,8 @@
 </head>
 <body>
 
-    <!-- Gerbang password peserta (BUKAN login admin/pelatih) -->
-    <div id="pesertaGate" class="login-wrapper">
-        <div class="login-card">
-            <div class="login-logo-container">
-                <img src="Logo percobaan.png" alt="Logo NSC" class="login-logo">
-            </div>
-            <h2>Cek Catatan Peserta</h2>
-            <p>Masukkan password peserta untuk melihat catatan &amp; riwayat kehadiran.</p>
-
-            <form id="pesertaGateForm" onsubmit="return handlePesertaLogin(event)">
-                <div class="login-form-group">
-                    <label for="pesertaPassword">Password Peserta</label>
-                    <div class="password-container">
-                        <input type="password" id="pesertaPassword" required placeholder="••••••••" autocomplete="off">
-                        <button type="button" class="toggle-password-btn" onclick="togglePesertaPasswordVisibility()" aria-label="Tampilkan atau sembunyikan password">
-                            <i id="pesertaEyeIcon" class="fa fa-eye"></i>
-                        </button>
-                    </div>
-                </div>
-                <p id="pesertaGateError" class="peserta-error hidden">Password salah. Silakan coba lagi.</p>
-                <button type="submit" class="login-btn">
-                    <i class="fa fa-right-to-bracket"></i> Lihat Catatan
-                </button>
-            </form>
-
-            <div class="login-footer">
-                <p>Nona Swimming Course &copy; 2026</p>
-            </div>
-        </div>
-    </div>
-
     <!-- Konten peserta: pilih nama -> tampil catatan -->
-    <div id="pesertaContent" class="hidden">
+    <div id="pesertaContent">
         <div class="header">
             <div class="header-left">
                 <img src="Logo percobaan.png" alt="Logo NSC" class="header-logo">
@@ -64,15 +33,10 @@
                     <p>Nona Swimming Course</p>
                 </div>
             </div>
-            <div class="header-right">
-                <button class="logout-main-btn" onclick="handlePesertaLogout()">
-                    <i class="fa fa-arrow-right-from-bracket"></i> Keluar
-                </button>
-            </div>
         </div>
 
         <div class="container">
-            <div class="card">
+            <div id="pesertaPilih" class="card">
                 <h2>Pilih Nama Peserta</h2>
                 <p class="hint-kontak">Ketik atau pilih nama siswa untuk melihat catatan &amp; riwayat kehadirannya.</p>
                 <div class="field-spacer"></div>
@@ -111,6 +75,6 @@
         </div>
     </div>
 
-    <script src="peserta.js?v=qr-v1"></script>
+    <script src="peserta.js?v=qr-v2"></script>
 </body>
 </html>
