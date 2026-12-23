@@ -112,7 +112,7 @@ function depan(bg, nama) {
   g.fillStyle = "#D6A045"; g.textBaseline = "middle";
   let px = 214;
   do g.font = `800 ${px}px Figtree, sans-serif`; while (g.measureText(nama).width > 1420 && (px -= 4) > 60);
-  g.fillText(nama, 122, 802, 1420);
+  g.fillText(nama, 122, 646, 1420);
   return potong(c);
 }
 
